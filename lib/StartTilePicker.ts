@@ -1,7 +1,12 @@
+import {
+  RuleRegistry,
+  instance as ruleRegistryInstance,
+} from '@civ-clone/core-rule/RuleRegistry';
 import Tile, { IYieldMap } from '@civ-clone/core-world/Tile';
 import Engine from '@civ-clone/core-engine/Engine';
 import Terrain from '@civ-clone/core-terrain/Terrain';
 import World from '@civ-clone/core-world/World';
+import { startTileAllowed } from '@civ-clone/core-world-generator/Rules/StartTileAllowed';
 import { rankStartTiles } from '@civ-clone/base-player/lib/startTiles';
 
 export interface StartTileRules {
@@ -74,21 +79,25 @@ export class StartTilePicker {
 
   /**
    * A start tile for the next player, chosen with one draw of `randomNumberGenerator` among the candidates not
-   * `tooClose` to any of `usedStartSquares`: those on a landmass with `minimumRoom`, or, with no room anywhere, those on
-   * whichever landmass has the most. `undefined` if every candidate is too close.
+   * `tooClose` to any of `usedStartSquares` and allowed by every `StartTileAllowed` rule (core-world-generator) of
+   * `ruleRegistry`: those on a landmass with `minimumRoom`, or, with no room anywhere, those on whichever landmass has
+   * the most. `undefined` if every candidate is too close or ruled out. The rules are asked here, when picking, not when
+   * the world is ranked, so one registered after the ranking still counts; with none registered, the pick and the draw
+   * are what they were without them.
    */
   pick(
     world: World,
     usedStartSquares: Tile[],
     engine: Engine,
-    randomNumberGenerator: () => number
+    randomNumberGenerator: () => number,
+    ruleRegistry: RuleRegistry = ruleRegistryInstance
   ): Tile {
     const counts = this.roomByTile(world),
       freeSquares = this.candidates(world, engine).filter(
         (tile: Tile): boolean =>
           !usedStartSquares.some((startSquare: Tile): boolean =>
             this.rules.tooClose(startSquare, tile)
-          )
+          ) && startTileAllowed(tile, ruleRegistry)
       ),
       roomySquares = freeSquares.filter(
         (tile: Tile): boolean =>

@@ -11,10 +11,12 @@ Building blocks for starting a game's world. The ruleset keeps its own rules (`S
 - `lib/pickGenerator`: `pickGenerator(generatorRegistry, randomNumberGenerator)` is one of the registered generators,
   with one draw; with none, a `TypeError`, without drawing.
 - `lib/StartTilePicker`: `new StartTilePicker({ TerrainTypes, weights, minimumRoom, tooClose })`, once, for every world.
-  `pick(world, usedStartSquares, engine, randomNumberGenerator)` chooses, with one draw, among the tiles of
-  `TerrainTypes` not `tooClose` to a used start square, ranked by base-player's `rankStartTiles`: those on a landmass
+  `pick(world, usedStartSquares, engine, randomNumberGenerator, ruleRegistry)` chooses, with one draw, among the tiles
+  of `TerrainTypes` not `tooClose` to a used start square and allowed by every `StartTileAllowed` rule
+  (core-world-generator, asked of `ruleRegistry`, the shared instance if it isn't given, when picking), ranked by base-player's `rankStartTiles`: those on a landmass
   with at least `minimumRoom` tiles of `TerrainTypes`, or, with no room anywhere, those on whichever landmass has the
-  most. Each world is ranked once, between `world:generate-start-tiles` and `world:start-tiles` (with the list).
+  most. With every candidate too close or ruled out, it picks nothing (`undefined`), and base-player's `seatPlayers`
+  then throws. Each world is ranked once, between `world:generate-start-tiles` and `world:start-tiles` (with the list).
 
 A library: no `main`, so it registers nothing on its own. Import what you need, for example
 `@civ-clone/base-world-start/lib/startWorld`.
