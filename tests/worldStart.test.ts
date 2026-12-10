@@ -1,5 +1,6 @@
 import { UnsupportedTopologyError, startWorld } from '../lib/startWorld';
 import Built from '@civ-clone/core-world/Rules/Built';
+import Criterion from '@civ-clone/core-rule/Criterion';
 import Effect from '@civ-clone/core-rule/Effect';
 import Engine from '@civ-clone/core-engine/Engine';
 import {
@@ -10,6 +11,7 @@ import Generator from '@civ-clone/core-world-generator/Generator';
 import GeneratorRegistry from '@civ-clone/core-world-generator/GeneratorRegistry';
 import PickGenerator from '@civ-clone/core-world-generator/Rules/PickGenerator';
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
+import StartTileAllowed from '@civ-clone/core-world-generator/Rules/StartTileAllowed';
 import StartTilePicker from '../lib/StartTilePicker';
 import Terrain from '@civ-clone/core-terrain/Terrain';
 import Tile from '@civ-clone/core-world/Tile';
@@ -446,6 +448,46 @@ describe('StartTilePicker', (): void => {
 
     expect(asked.every(([used]) => used === tiles[0])).to.true;
     expect(asked).to.have.length(6);
+  });
+
+  it('leaves out a square a `StartTileAllowed` rule rules out, when picking', (): void => {
+    const { tiles, world } = row(
+        Array.from({ length: 6 }, (_, x) => ({
+          terrain: Meadow,
+          score: x,
+          landMass: 0,
+        }))
+      ),
+      ruleRegistry = new RuleRegistry(),
+      picker = new StartTilePicker({
+        TerrainTypes: [Meadow],
+        weights,
+        minimumRoom: 0,
+        tooClose: (used: Tile, tile: Tile) => used === tile,
+      });
+
+    // Ranked 4, 3, 5, 2, 1, 0: the first draw takes 4 until it's ruled out, after the ranking.
+    expect(
+      picker.pick(world, [], new Engine(), () => 0, ruleRegistry)
+    ).to.equal(tiles[4]);
+
+    ruleRegistry.register(
+      new StartTileAllowed(
+        new Criterion((tile: Tile): boolean => tile === tiles[4]),
+        new Effect((): boolean => false)
+      )
+    );
+
+    expect(
+      picker.pick(world, [], new Engine(), () => 0, ruleRegistry)
+    ).to.equal(tiles[3]);
+
+    ruleRegistry.register(
+      new StartTileAllowed(new Effect((): boolean => false))
+    );
+
+    expect(picker.pick(world, [], new Engine(), () => 0, ruleRegistry)).to
+      .undefined;
   });
 
   it('prefers a landmass with room, and with none, the landmass with the most', (): void => {
